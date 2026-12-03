@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { auth, db } from "../firebaseConfig";
 import {
   collection,
@@ -9,6 +9,7 @@ import {
   addDoc,
   deleteDoc,
   updateDoc,
+  runTransaction,
   doc,
 } from "firebase/firestore";
 import Navbar from "./Navbar";
@@ -101,6 +102,30 @@ export default function PharmacyInventory() {
     });
   };
 
+  const handleStockUpdate = async (event, item) => {
+    const input = event.currentTarget;
+    const stock = input.valueAsNumber;
+    if (!Number.isSafeInteger(stock) || stock < 0) {
+      input.value = item.stock;
+      return;
+    }
+    if (stock === item.stock) return;
+
+    const itemRef = doc(db, "pharmacy_inventory", item.id);
+    try {
+      await runTransaction(db, async (transaction) => {
+        const latest = (await transaction.get(itemRef)).data();
+        if (!latest || latest.stock !== item.stock) {
+          throw new Error("Stock changed while you were editing. Check the latest quantity and try again.");
+        }
+        transaction.update(itemRef, { stock });
+      });
+    } catch (error) {
+      input.value = item.stock;
+      alert(error.message);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-mesh">
       <Navbar />
@@ -126,6 +151,9 @@ export default function PharmacyInventory() {
               </div>
 
               <div className="flex gap-3">
+                <Link to="/pharmacy/pickups" className="rounded-xl bg-teal-700 px-4 py-3 font-semibold text-white">
+                  Pickup requests
+                </Link>
                 <button
                   onClick={() => navigate("/inventory-scanner")}
                   className="bg-gradient-to-r from-violet-600 to-purple-600 hover:from-violet-700 hover:to-purple-700 
@@ -322,10 +350,11 @@ export default function PharmacyInventory() {
                       <td className="p-4">
                         <input
                           type="number"
+                          key={item.stock}
+                          min="0"
+                          step="1"
                           defaultValue={item.stock}
-                          onBlur={(e) =>
-                            handleUpdate(item.id, "stock", e.target.value)
-                          }
+                          onBlur={(event) => handleStockUpdate(event, item)}
                           className="w-20 border-2 border-slate-200 rounded-lg px-2 py-1.5 text-center 
                                      focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 focus:outline-none transition-all"
                         />

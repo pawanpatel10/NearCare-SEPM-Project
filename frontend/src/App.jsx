@@ -20,6 +20,7 @@ import PharmacyHome from "./components/PharmacyHome";
 import PharmacyProfile from "./components/PharmacyProfile";
 import InventoryScanner from "./components/InventoryScanner";
 import PharmacyInventory from "./components/PharmacyInventory";
+import PickupReservations from "./components/PickupReservations";
 import UserFindMedicines from "./components/UserFindMedicine";
 import RoleSelection from "./components/RoleSelection";
 
@@ -85,6 +86,11 @@ function App() {
 
 
 
+        <Route path="/my-pickups" element={
+          <ProtectedRoute allowedRoles={["user"]}>
+            <PickupReservations role="user" />
+          </ProtectedRoute>
+        } />
         <Route
           path="/book-appointment/:clinicId"
           element={
@@ -133,6 +139,11 @@ function App() {
           }
         />
 
+        <Route path="/pharmacy/pickups" element={
+          <ProtectedRoute allowedRoles={["pharmacy"]}>
+            <PickupReservations role="pharmacy" />
+          </ProtectedRoute>
+        } />
         <Route
           path="/pharmacy/inventory"
           element={

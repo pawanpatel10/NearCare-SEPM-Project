@@ -1,0 +1,74 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /pickup_reservations/{pickupId} {
+      function hasRole(role) {
+        return request.auth != null
+          && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == role;
+      }
+
+      function inventoryPath(id) {
+        return /databases/$(database)/documents/pharmacy_inventory/$(id);
+      }
+
+      function validPickup(data) {
+        let item = get(inventoryPath(data.inventoryId)).data;
+        let pharmacy = get(/databases/$(database)/documents/users/$(data.pharmacyId)).data;
+        return item.pharmacyId == data.pharmacyId
+          && pharmacy.role == 'pharmacy'
+          && data.pharmacyName == pharmacy.get('name', 'Pharmacy')
+          && data.medicine == item.name
+          && item.stock is int
+          && item.stock >= data.quantity;
+      }
+
+      function stockWasDeducted(data) {
+        let path = inventoryPath(data.inventoryId);
+        let before = get(path).data;
+        let after = getAfter(path).data;
+        return before.pharmacyId == request.auth.uid
+          && after.pharmacyId == before.pharmacyId
+          && before.stock is int
+          && after.stock is int
+          && after.stock >= 0
+          && after.stock == before.stock - data.quantity
+          && before.get('lastConfirmedPickupId', '') != pickupId
+          && after.lastConfirmedPickupId == pickupId;
+      }
+
+      function pharmacyUpdates(data, nextStatus) {
+        return request.auth.uid == data.pharmacyId
+          && hasRole('pharmacy')
+          && (nextStatus == 'declined'
+            || (nextStatus == 'confirmed' && stockWasDeducted(data)));
+      }
+
+      allow read: if request.auth != null
+        && (resource.data.patientId == request.auth.uid
+          || resource.data.pharmacyId == request.auth.uid);
+
+      allow create: if hasRole('user')
+        && request.resource.data.keys().hasOnly([
+          'patientId', 'pharmacyId', 'pharmacyName', 'inventoryId', 'medicine',
+          'quantity', 'status', 'createdAt'
+        ])
+        && request.resource.data.patientId == request.auth.uid
+        && request.resource.data.pharmacyId is string
+        && request.resource.data.inventoryId is string
+        && request.resource.data.quantity is int
+        && request.resource.data.quantity >= 1
+        && request.resource.data.quantity <= 99
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt == request.time
+        && validPickup(request.resource.data);
+
+      allow update: if request.auth != null
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt'])
+        && request.resource.data.resolvedAt == request.time
+        && ((request.auth.uid == resource.data.patientId
+             && request.resource.data.status == 'cancelled')
+          || pharmacyUpdates(resource.data, request.resource.data.status));
+    }
+  }
+}

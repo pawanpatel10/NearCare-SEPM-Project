@@ -111,7 +111,7 @@ function RouteMap({ userLocation, pharmacies, accuracy, selectedPlace, onSelectP
           <Circle center={userLocation} radius={accuracy} pathOptions={{ color: "#2563eb" }} />
         )}
         {pharmacies.filter(({ lat, lon }) => Number.isFinite(lat) && Number.isFinite(lon)).map((place) => (
-          <Marker key={`${place.placeType}-${place.id}`} position={[place.lat, place.lon]} icon={pin}>
+          <Marker key={`${place.placeType}-${place.inventoryId ?? place.id}`} position={[place.lat, place.lon]} icon={pin}>
             <Popup>
               <strong>{place.name}</strong>
               <button type="button" className="mt-2 block font-semibold text-blue-700" onClick={() => onSelectPlace(place)}>

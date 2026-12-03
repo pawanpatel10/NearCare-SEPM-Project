@@ -13,6 +13,7 @@ import { db } from "../firebaseConfig";
 import { useNavigate } from "react-router-dom";
 import OSMMapView from "./OSMMapView";
 import Navbar from "./Navbar";
+import PickupRequestForm from "./PickupRequestForm";
 import { useLocationContext } from "../context/LocationContext.jsx";
 import { saveRecentSearch } from "../services/offlineSearch";
 
@@ -233,6 +234,7 @@ const UserFindMedicine = () => {
 
         return {
           id: item.pharmacyId,
+          inventoryId: docSnap.id,
           lat: pharmacy.lat,
           lon: pharmacy.lng,
           name: pharmacy.name,
@@ -617,8 +619,11 @@ const UserFindMedicine = () => {
     <div className="min-h-screen bg-mesh">
       <Navbar />
       <div className="max-w-5xl mx-auto px-4 py-6">
-        <a href="/offline.html" className="mb-3 inline-block font-semibold text-teal-800 underline">
+        <a href="/offline.html" className="mb-3 mr-4 inline-block font-semibold text-teal-800 underline">
           Offline access
+        </a>
+        <a href="/my-pickups" className="mb-3 inline-block font-semibold text-teal-800 underline">
+          My pickups
         </a>
         {searchError && <p role="alert" className="mb-3 text-red-800">{searchError}</p>}
         {/* Hero Header */}
@@ -808,8 +813,8 @@ const UserFindMedicine = () => {
                 <div className="grid gap-4">
                   {places.map((p, index) => (
                     <div
-                      key={p.id}
-                      className={`group relative glass-card rounded-2xl overflow-hidden transition-all duration-300 animate-fade-in-up cursor-pointer ${selectedPlace?.id === p.id ? "ring-2 ring-blue-500 shadow-xl" : "hover:shadow-xl"}`}
+                      key={p.inventoryId ?? p.id}
+                      className={`group relative glass-card rounded-2xl overflow-hidden transition-all duration-300 animate-fade-in-up cursor-pointer ${(selectedPlace?.inventoryId ?? selectedPlace?.id) === (p.inventoryId ?? p.id) ? "ring-2 ring-blue-500 shadow-xl" : "hover:shadow-xl"}`}
                       style={{ animationDelay: `${index * 0.05}s` }}
                       onClick={() => handlePlaceClick(p)}
                     >
@@ -871,7 +876,7 @@ const UserFindMedicine = () => {
                               </div>
                             )}
 
-                            {selectedPlace?.id === p.id && (
+                            {(selectedPlace?.inventoryId ?? selectedPlace?.id) === (p.inventoryId ?? p.id) && (
                               <div className="mt-3 text-sm text-blue-600 font-medium flex items-center gap-1">
                                 <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7" />
@@ -882,6 +887,7 @@ const UserFindMedicine = () => {
                           </div>
                         </div>
 
+                        {p.inventoryId && <PickupRequestForm place={p} />}
                         {p.placeType === "clinic" && (
                           <div className="mt-4 pt-4 border-t border-slate-100">
                             <button
