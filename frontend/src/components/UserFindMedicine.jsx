@@ -2,16 +2,19 @@ import { useEffect, useState } from "react";
 import {
   collection,
   getDocs,
+  getDocsFromServer,
   query,
   where,
   doc,
   getDoc,
+  getDocFromServer,
 } from "firebase/firestore";
 import { db } from "../firebaseConfig";
 import { useNavigate } from "react-router-dom";
 import OSMMapView from "./OSMMapView";
 import Navbar from "./Navbar";
 import { useLocationContext } from "../context/LocationContext.jsx";
+import { saveRecentSearch } from "../services/offlineSearch";
 
 const UserFindMedicine = () => {
   const navigate = useNavigate();
@@ -28,6 +31,7 @@ const UserFindMedicine = () => {
 
   const [locationError, setLocationError] = useState(null);
   const [notFound, setNotFound] = useState(false);
+  const [searchError, setSearchError] = useState("");
 
   // New states for clinic search
   const [searchType, setSearchType] = useState("medicine"); // "medicine" or "clinic"
@@ -85,33 +89,42 @@ const UserFindMedicine = () => {
   // 🔍 Search medicine → pharmacy users
   const handleSearch = async () => {
     // Allow empty search only for clinics (show all clinics)
-    if (!search && searchType === "medicine") return;
+    const term = search.trim();
+    if (!term && searchType === "medicine") return;
+    if (!navigator.onLine) {
+      window.location.assign("/offline.html");
+      return;
+    }
+
+    setLoading(true);
+    setSearchError("");
 
     // Try to refresh location just before searching
     await ensureFreshLocation();
 
-    setLoading(true);
     setPlaces([]);
     setNotFound(false);
     setSelectedPlace(null);
 
     try {
       if (searchType === "medicine") {
-        await searchMedicine();
+        const results = await searchMedicine(term);
+        saveRecentSearch(term, results);
       } else {
         await searchClinic();
       }
     } catch (error) {
       console.error("Search error:", error);
+      setSearchError("Live search is unavailable. Try again or open Offline access.");
     } finally {
       setLoading(false);
     }
   };
 
   // Search for medicine in pharmacies
-  const searchMedicine = async () => {
+  const searchMedicine = async (onlineQuery) => {
     // If search is empty, fetch all pharmacy inventory items and group by pharmacy
-    const term = search.toLowerCase().trim();
+    const term = (onlineQuery ?? search).toLowerCase().trim();
     if (!term) {
       const invQueryAll = query(
         collection(db, "pharmacy_inventory"),
@@ -192,17 +205,17 @@ const UserFindMedicine = () => {
       where("stock", ">", 0)
     );
 
-    const inventorySnap = await getDocs(invQuery);
+    const inventorySnap = await getDocsFromServer(invQuery);
 
     if (inventorySnap.empty) {
       setNotFound(true);
-      return;
+      return [];
     }
 
     // 2️⃣ Fetch pharmacy users for matched items
     const pharmacyPromises = inventorySnap.docs.map(async (docSnap) => {
       const item = docSnap.data();
-      const userSnap = await getDoc(doc(db, "users", item.pharmacyId));
+      const userSnap = await getDocFromServer(doc(db, "users", item.pharmacyId));
       if (userSnap.exists() && userSnap.data().role === "pharmacy") {
         const pharmacy = userSnap.data();
         // Check if profile is completed
@@ -246,6 +259,7 @@ const UserFindMedicine = () => {
       validResults.sort((a, b) => a.distance - b.distance);
     }
     setPlaces(validResults);
+    return validResults;
   };
 
   // Fetch nearby pharmacies without any search (grouped by pharmacy)
@@ -603,6 +617,10 @@ const UserFindMedicine = () => {
     <div className="min-h-screen bg-mesh">
       <Navbar />
       <div className="max-w-5xl mx-auto px-4 py-6">
+        <a href="/offline.html" className="mb-3 inline-block font-semibold text-teal-800 underline">
+          Offline access
+        </a>
+        {searchError && <p role="alert" className="mb-3 text-red-800">{searchError}</p>}
         {/* Hero Header */}
         <div className="relative mb-6 animate-fade-in-up">
           <div className="absolute inset-0 bg-gradient-to-r from-blue-600/10 to-teal-600/10 rounded-3xl blur-xl"></div>

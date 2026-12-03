@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { auth, db } from "../firebaseConfig";
 import { doc, getDoc } from "firebase/firestore";
 import Navbar from "./Navbar";
+import { emergencyNumbers } from "../services/offlineSearch";
 
 export default function UserHome() {
   const navigate = useNavigate();
@@ -300,21 +301,19 @@ export default function UserHome() {
                 <p className="text-red-700 mt-1">
                   This app is for non-critical appointments. For emergencies,
                   call{" "}
-                  <a
-                    href="tel:102"
-                    className="font-bold underline decoration-2 hover:text-red-900"
-                  >
-                    102
-                  </a>{" "}
-                  or{" "}
-                  <a
-                    href="tel:108"
-                    className="font-bold underline decoration-2 hover:text-red-900"
-                  >
-                    108
-                  </a>{" "}
+                  {emergencyNumbers.map((number, index) => (
+                    <span key={number}>
+                      {index > 0 && " or "}
+                      <a href={`tel:${number}`} className="font-bold underline decoration-2 hover:text-red-900">
+                        {number}
+                      </a>
+                    </span>
+                  ))}{" "}
                   immediately.
                 </p>
+                <a href="/offline.html" className="mt-2 inline-block font-semibold text-red-900 underline">
+                  Offline access
+                </a>
               </div>
             </div>
           </div>
